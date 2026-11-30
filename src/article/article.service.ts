@@ -10,6 +10,12 @@ import { CreateArticleDto, CreateCommentDto } from './dto';
 
 type Viewer = Loaded<User, 'followers' | 'favorites'>;
 
+/** Trims and lower-cases each tag, drops empty entries, and removes repeats in first-occurrence order. */
+export function cleanTagList(tags: string[]): string[] {
+  const cleaned = tags.map(tag => tag.trim().toLowerCase()).filter(tag => tag !== '');
+  return [...new Set(cleaned)];
+}
+
 @Injectable()
 export class ArticleService {
   constructor(
@@ -37,7 +43,10 @@ export class ArticleService {
     }
 
     if ('favorited' in query) {
-      const favoritingUser = await this.userRepository.findOne({ username: query.favorited }, { populate: ['favorites'] });
+      const favoritingUser = await this.userRepository.findOne(
+        { username: query.favorited },
+        { populate: ['favorites'] },
+      );
 
       if (!favoritingUser) {
         return { articles: [], articlesCount: 0 };
@@ -131,7 +140,7 @@ export class ArticleService {
   async create(user: Viewer, dto: CreateArticleDto) {
     const author = await this.em.populate(user, ['articles']);
     const article = new Article(author, dto.title, dto.description, dto.body);
-    article.tagList.push(...dto.tagList);
+    article.tagList.push(...cleanTagList(dto.tagList));
     author.articles.add(article);
     await this.em.flush();
     const loaded = await this.em.populate(article, ['author']);
