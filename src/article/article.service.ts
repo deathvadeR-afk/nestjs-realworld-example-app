@@ -7,6 +7,7 @@ import { Article } from './article.entity';
 import { IArticleRO, IArticlesRO, ICommentsRO } from './article.interface';
 import { Comment } from './comment.entity';
 import { CreateArticleDto, CreateCommentDto } from './dto';
+import { parsePaging } from '../shared/paging';
 
 type Viewer = Loaded<User, 'followers' | 'favorites'>;
 
@@ -23,6 +24,7 @@ export class ArticleService {
   ) {}
 
   async findAll(userId: number, query: any): Promise<IArticlesRO> {
+    const { limit, offset } = parsePaging(query);
     const user = userId
       ? await this.userRepository.findOneOrFail(userId, { populate: ['followers', 'favorites'] })
       : undefined;
@@ -49,21 +51,22 @@ export class ArticleService {
     const [articles, articlesCount] = await this.articleRepository.findAndCount(where, {
       populate: ['author'],
       orderBy: { createdAt: 'desc' },
-      limit: query.limit,
-      offset: query.offset,
+      limit,
+      offset,
     });
 
     return { articles: articles.map(a => a.toJSON(user)), articlesCount };
   }
 
   async findFeed(user: Viewer, query: any): Promise<IArticlesRO> {
+    const { limit, offset } = parsePaging(query);
     const [articles, articlesCount] = await this.articleRepository.findAndCount(
       { author: { followers: user } },
       {
         populate: ['author'],
         orderBy: { createdAt: 'desc' },
-        limit: query.limit,
-        offset: query.offset,
+        limit,
+        offset,
       },
     );
 
